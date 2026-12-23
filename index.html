@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Al Toque — Prototipo Interactivo</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #E8ECF2;
+    }
+
+    /* Marco de teléfono móvil responsivo */
+    .phone-frame {
+      width: 100%;
+      max-width: 412px;
+      height: min(844px, 94vh);
+      min-height: 600px;
+      box-shadow: 0 24px 60px -15px rgba(15, 23, 42, 0.25), 0 0 0 8px #0F172A;
+    }
+
+    /* Animación suave entre pantallas */
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .screen-enter {
+      animation: fadeSlide 0.22s ease-out forwards;
+    }
+
+    /* Scrollbar sutil dentro del teléfono */
+    .phone-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .phone-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .phone-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-6">
+
+  <!-- Contenedor principal: Marco de teléfono centrado -->
+  <main class="phone-frame bg-[#F4F6F9] rounded-[36px] flex flex-col overflow-hidden relative">
+
+    <!-- Barra superior fija -->
+    <header class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shrink-0 z-10">
+      <div class="w-20 flex items-center justify-start">
+        <button
+          id="btn-back"
+          onclick="goBack()"
+          class="hidden text-sm font-semibold text-blue-700 hover:text-blue-900 active:scale-95 transition flex items-center gap-1 py-1 pr-2 rounded-lg"
+          aria-label="Volver atrás"
+        >
+          <span>&lt; Atrás</span>
+        </button>
+      </div>
+
+      <h1 id="header-title" class="text-base font-extrabold text-slate-900 tracking-tight truncate text-center flex-1">
+        Al Toque
+      </h1>
+
+      <div class="w-20 flex items-center justify-end">
+        <button
+          onclick="resetDemo()"
+          class="text-xs font-semibold text-slate-500 hover:text-red-600 bg-slate-100 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition active:scale-95"
+        >
+          Reiniciar simulación 
+        </button>
+      </div>
+    </header>
+
+    <!-- Área de contenido dinámico con scroll interno -->
+    <div id="screen-container" class="flex-1 overflow-y-auto phone-scroll relative">
+      <!-- Las pantallas P1-P7 y R1-R3 se renderizan aquí -->
+    </div>
+
+    <!-- Barra inferior fija de carrito (solo visible en P3) -->
+    <div id="p3-footer" class="hidden bg-white border-t border-slate-200 px-4 py-3 shrink-0 z-10 shadow-[0_-4px_12px_rgba(15,23,42,0.05)]">
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="text-xs font-medium text-slate-500">
+          Ítems: <strong id="p3-item-count" class="text-slate-900">0</strong>
+        </span>
+        <span class="text-sm font-bold text-slate-900">
+          Subtotal: <span id="p3-subtotal" class="text-blue-700">$0.00</span>
+        </span>
+      </div>
+      <button
+        id="p3-continue-btn"
+        onclick="goToScreen('P4')"
+        disabled
+        class="w-full py-3 rounded-xl font-semibold text-sm text-white bg-blue-700 hover:bg-blue-800 disabled:bg-slate-300 disabled:cursor-not-allowed transition active:scale-[0.98]"
+      >
+        Continuar con el pedido
+      </button>
+    </div>
+
+    <!-- Pie de página fijo obligatorio -->
+    <footer class="bg-slate-50 border-t border-slate-200 py-2 px-4 text-center shrink-0">
+      <p class="text-[11px] font-medium text-slate-400 tracking-wide">
+        Demo
+      </p>
+    </footer>
+
+    <!-- Toast / aviso flotante interno -->
+    <div
+      id="toast"
+      class="hidden absolute top-16 left-4 right-4 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg text-center transition-all"
+    ></div>
+
+    <!-- Overlay de verificación simulada (P5) -->
+    <div
+      id="verifying-overlay"
+      class="hidden absolute inset-0 z-40 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-6"
+    >
+      <div class="bg-white rounded-2xl p-6 w-full max-w-[300px] text-center shadow-2xl screen-enter">
+        <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <h3 class="text-sm font-bold text-slate-900">Pago verificado (simulado)</h3>
+        <p class="text-xs text-slate-500 mt-1">Estado: <span class="font-semibold text-emerald-600">En preparación</span></p>
+      </div>
+    </div>
+
+    <!-- Modal interno de reseña (P7) -->
+    <div
+      id="review-modal"
+      class="hidden absolute inset-0 z-40 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+    >
+      <div class="bg-white rounded-2xl p-5 w-full shadow-2xl screen-enter">
+        <div class="text-center mb-4">
+          <div class="w-11 h-11 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-2">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <h3 class="text-base font-bold text-slate-900">Orden cerrada · Califica tu experiencia</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Código <span class="font-semibold text-slate-700">#AT-014</span></p>
+        </div>
+
+        <!-- Estrellas Menú/Local -->
+        <div class="mb-4">
+          <p class="text-xs font-semibold text-slate-700 mb-1.5 text-center">Califica el Menú / Local</p>
+          <div id="stars-local" class="flex justify-center gap-1.5"></div>
+        </div>
+
+        <!-- Estrellas Repartidor (solo si fue delivery) -->
+        <div id="review-delivery-block" class="mb-4 hidden">
+          <p class="text-xs font-semibold text-slate-700 mb-1.5 text-center">Califica al repartidor estudiantil por comisión</p>
+          <div id="stars-courier" class="flex justify-center gap-1.5"></div>
+        </div>
+
+        <!-- Comentario opcional -->
+        <div class="mb-4">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Comentario (opcional)</label>
+          <textarea
+            id="review-comment"
+            rows="2"
+            placeholder="Escribe un comentario breve..."
+            class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+          ></textarea>
+        </div>
+
+        <button
+          onclick="submitReview()"
+          class="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition active:scale-[0.98]"
+        >
+          Enviar reseña y volver a Menús (P2)
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // ESTADO GLOBAL EN MEMORIA LOCAL (Sin backend, sin Firebase)
+    // =========================================================================
+    const MENUS = ['Local 1', 'Local 2', 'Local 3'];
+
+    const PRODUCTS = [
+      { id: 'comida1', name: 'Comida 1', price: 5.00, desc: 'Descripción' },
+      { id: 'comida2', name: 'Comida 2', price: 7.50, desc: 'Descripción' },
+      { id: 'comida3', name: 'Comida 3', price: 4.00, desc: 'Descripción' },
+      { id: 'bebida1', name: 'Bebida 1', price: 2.00, desc: 'Descripción' }
+    ];
+
+    let state = getInitialState();
+
+    function getInitialState() {
+      return {
+        currentScreen: 'P1',
+        history: [],
+        // P1: Usuario y acceso
+        role: 'comprador', // 'comprador' | 'repartidor'
+        authMode: 'login', // 'login' | 'register'
+        userName: '',
+        userEmail: '',
+        userIdCard: '',
+        userPhone: '',
+        // P2: Menús
+        searchQuery: '',
+        selectedMenu: 'Menú 1',
+        // P3: Carrito
+        cart: { comida1: 0, comida2: 0, comida3: 0, bebida1: 0 },
+        orderNotes: '',
+        // P4: Modalidad
+        deliveryMode: 'delivery', // 'retiro' | 'delivery'
+        deliveryPoint: '',
+        classEndTime: '',
+        orderCode: '#AT-014',
+        // P5: Pago manual
+        refNumber: '',
+        bankIssuer: '',
+        receiptAttached: false,
+        // P7: Reseña
+        ratingLocal: 5,
+        ratingCourier: 5,
+        // R1-R3: Flujo Repartidor
+        courierAvailable: true,
+        requestRejected: false,
+        courierOrderReady: false
+      };
+    }
+
+    // =========================================================================
+    // UTILIDADES Y NAVEGACIÓN
+    // =========================================================================
+    function formatMoney(val) {
+      return '$' + val.toFixed(2);
+    }
+
+    function getCartCount() {
+      return Object.values(state.cart).reduce((acc, qty) => acc + qty, 0);
+    }
+
+    function getCartSubtotal() {
+      return PRODUCTS.reduce((acc, p) => acc + (state.cart[p.id] || 0) * p.price, 0);
+    }
+
+    function getCartSummaryText() {
+      const items = PRODUCTS
+        .filter(p => state.cart[p.id] > 0)
+        .map(p => `${p.name} x${state.cart[p.id]}`);
+      return items.length ? items.join(', ') : 'Sin productos';
+    }
+
+    function showToast(msg, duration = 2000) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
+    }
+
+    function getHeaderTitle(screen) {
+      switch (screen) {
+        case 'P1':
+        case 'P2':
+        case 'P4':
+        case 'P7':
+        case 'R1':
+        case 'R3':
+          return 'Al Toque';
+        case 'P3':
+          return state.selectedMenu;
+        case 'P5':
+        case 'P6':
+        case 'R2':
+          return state.orderCode;
+        default:
+          return 'Al Toque';
+      }
+    }
+
+    function goToScreen(target, pushHistory = true) {
+      if (pushHistory && state.currentScreen !== target) {
+        state.history.push(state.currentScreen);
+      }
+      state.currentScreen = target;
+      render();
+    }
+
+    function goBack() {
+      if (state.history.length > 0) {
+        state.currentScreen = state.history.pop();
+        render();
+      } else {
+        goToScreen('P1', false);
+      }
+    }
+
+    function resetDemo() {
+      state = getInitialState();
+      document.getElementById('review-modal').classList.add('hidden');
+      document.getElementById('verifying-overlay').classList.add('hidden');
+      render();
+      showToast('Demo reiniciada');
+    }
+
+    // =========================================================================
+    // RENDER PRINCIPAL
+    // =========================================================================
+    function render() {
+      const container = document.getElementById('screen-container');
+      const btnBack = document.getElementById('btn-back');
+      const headerTitle = document.getElementById('header-title');
+      const p3Footer = document.getElementById('p3-footer');
+
+      headerTitle.textContent = getHeaderTitle(state.currentScreen);
+
+      if (state.currentScreen === 'P1') {
+        btnBack.classList.add('hidden');
+      } else {
+        btnBack.classList.remove('hidden');
+      }
+
+      if (state.currentScreen === 'P3') {
+        p3Footer.classList.remove('hidden');
+        updateP3Footer();
+      } else {
+        p3Footer.classList.add('hidden');
+      }
+
+      let html = '';
+      switch (state.currentScreen) {
+        case 'P1': html = renderP1(); break;
+        case 'P2': html = renderP2(); break;
+        case 'P3': html = renderP3(); break;
+        case 'P4': html = renderP4(); break;
+        case 'P5': html = renderP5(); break;
+        case 'P6': html = renderP6(); break;
+        case 'P7': html = renderP7(); break;
+        case 'R1': html = renderR1(); break;
+        case 'R2': html = renderR2(); break;
+        case 'R3': html = renderR3(); break;
+      }
+
+      container.innerHTML = `<div class="screen-enter p-4 pb-6">${html}</div>`;
+      container.scrollTop = 0;
+
+      // Inicializar eventos específicos si aplica
+      if (state.currentScreen === 'P2') {
+        filterMenus();
+      }
+    }
+
+    // =========================================================================
+    // PANTALLA P1: INICIO DE SESIÓN / REGISTRO
+    // =========================================================================
+    function renderP1() {
+      const isReg = state.authMode === 'register';
+      return `
+        <div class="text-center pt-3 pb-5">
+            <img src="AlToqueLogo.jpeg" alt="Logo Al Toque" style="width: 110px; height: auto; display: block; margin: 0 auto 12px; border-radius: 20px;">
+          <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Al Toque</h2>
+          <p class="text-xs text-slate-500 mt-1 max-w-[260px] mx-auto leading-relaxed">
+            Pide antes. Come primero
+          </p>
+        </div>
+
+        <!-- Selector de rol -->
+        <div class="bg-slate-200/80 p-1 rounded-xl grid grid-cols-2 gap-1 mb-3">
+          <button
+            onclick="setRole('comprador')"
+            class="py-2 text-xs font-bold rounded-lg transition ${state.role === 'comprador' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}"
+          >
+            Comprador
+          </button>
+          <button
+            onclick="setRole('repartidor')"
+            class="py-2 text-xs font-bold rounded-lg transition ${state.role === 'repartidor' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}"
+          >
+            Repartidor
+          </button>
+        </div>
+
+        <!-- Selector de modo -->
+        <div class="flex border-b border-slate-200 mb-4">
+          <button
+            onclick="setAuthMode('login')"
+            class="flex-1 pb-2.5 text-xs font-semibold border-b-2 transition ${!isReg ? 'border-blue-700 text-blue-700' : 'border-transparent text-slate-400 hover:text-slate-600'}"
+          >
+            Iniciar sesión
+          </button>
+          <button
+            onclick="setAuthMode('register')"
+            class="flex-1 pb-2.5 text-xs font-semibold border-b-2 transition ${isReg ? 'border-blue-700 text-blue-700' : 'border-transparent text-slate-400 hover:text-slate-600'}"
+          >
+            Crear cuenta
+          </button>
+        </div>
+
+        <!-- Formulario -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3 mb-4">
+          ${isReg ? `
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Cédula</label>
+              <input id="inp-idcard" type="text" value="${state.userIdCard}" oninput="state.userIdCard = this.value" placeholder="V-00.000.000"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre completo</label>
+              <input id="inp-name" type="text" value="${state.userName}" oninput="state.userName = this.value" placeholder="Tu nombre"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono</label>
+              <input id="inp-phone" type="tel" value="${state.userPhone}" oninput="state.userPhone = this.value" placeholder="0412-0000000"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            </div>
+          ` : ''}
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Correo electrónico</label>
+            <input id="inp-email" type="email" value="${state.userEmail}" oninput="state.userEmail = this.value" placeholder="usuario@correo.com"
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Contraseña <span class="text-slate-400 font-normal">(opcional)</span></label>
+            <input type="password" placeholder="••••••••"
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+        </div>
+
+        <!-- Botones de ingreso -->
+        <div class="space-y-2.5">
+          <button
+            onclick="handleLogin('ucab')"
+            class="w-full py-3.5 px-4 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm shadow-sm transition active:scale-[0.98]"
+          >
+            Ingresar con correo institucional UCAB
+          </button>
+          <button
+            onclick="handleLogin('personal')"
+            class="w-full py-3.5 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-semibold text-sm transition active:scale-[0.98]"
+          >
+            Ingresar con correo personal
+          </button>
+        </div>
+      `;
+    }
+
+    function setRole(role) {
+      state.role = role;
+      render();
+    }
+
+    function setAuthMode(mode) {
+      state.authMode = mode;
+      render();
+    }
+
+    function handleLogin(type) {
+      const emailInput = state.userEmail.trim();
+      state.userEmail = emailInput || (type === 'ucab' ? 'usuario@est.ucab.edu.ve' : 'usuario@correo.com');
+      if (!state.userName.trim()) {
+        state.userName = '(Insertar Nombre)';
+      }
+      if (state.role === 'comprador') {
+        goToScreen('P2');
+      } else {
+        goToScreen('R1');
+      }
+    }
+
+    // =========================================================================
+    // PANTALLA P2: MENÚS DISPONIBLES
+    // =========================================================================
+    function renderP2() {
+      const displayName = state.userName.trim() || '(Insertar Nombre)';
+      return `
+        <div class="mb-4">
+          <h2 class="text-xl font-bold text-slate-900">Hola, ${displayName}</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Selecciona un local disponible para hacer tu pedido</p>
+        </div>
+
+        <!-- Barra de búsqueda -->
+        <div class="relative mb-5">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+          </svg>
+          <input
+            id="menu-search"
+            type="text"
+            value="${state.searchQuery}"
+            oninput="state.searchQuery = this.value; filterMenus();"
+            placeholder="Buscar local..."
+            class="w-full pl-10 pr-4 py-3 text-sm bg-white border border-slate-200 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+          />
+        </div>
+
+        <!-- Lista de locales activos -->
+        <div id="menu-list" class="space-y-3"></div>
+      `;
+    }
+
+    function filterMenus() {
+      const listEl = document.getElementById('menu-list');
+      if (!listEl) return;
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = MENUS.filter(m => m.toLowerCase().includes(q));
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl p-6 text-center border border-slate-200">
+            <p class="text-sm font-medium text-slate-500">No se encontraron locales para "${state.searchQuery}"</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(menu => `
+        <button
+          onclick="selectMenu('${menu}')"
+          class="w-full bg-white hover:bg-blue-50/40 border border-slate-200 hover:border-blue-300 rounded-2xl p-4 flex items-center justify-between shadow-sm transition active:scale-[0.98] text-left"
+        >
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-extrabold text-sm shrink-0">
+              ${menu.replace('Local ', 'M')}
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">${menu}</h3>
+              <p class="text-xs text-emerald-600 font-medium mt-0.5 flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                Disponible
+              </p>
+            </div>
+          </div>
+          <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      `).join('');
+    }
+
+    function selectMenu(menu) {
+      state.selectedMenu = menu;
+      goToScreen('P3');
+    }
+
+    // =========================================================================
+    // PANTALLA P3: PRODUCTOS Y ARMADO DEL PEDIDO
+    // =========================================================================
+    function renderP3() {
+      return `
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">${state.selectedMenu}</h2>
+            <p class="text-xs text-slate-500">Agrega productos a tu pedido</p>
+          </div>
+          <span class="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
+            Precios ilustrativos de demo
+          </span>
+        </div>
+
+        <div class="space-y-3 mb-4">
+          ${PRODUCTS.map(p => {
+            const qty = state.cart[p.id] || 0;
+            return `
+              <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm flex items-center justify-between gap-3">
+                <div class="flex-1 min-w-0">
+                  <h3 class="text-sm font-bold text-slate-900">${p.name}</h3>
+                  <p class="text-[11px] text-slate-500 truncate">${p.desc}</p>
+                  <p class="text-sm font-bold text-blue-700 mt-1">${formatMoney(p.price)} <span class="text-[10px] font-normal text-slate-400">-  </span></p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    onclick="updateQty('${p.id}', -1)"
+                    class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-base flex items-center justify-center transition active:scale-95"
+                    aria-label="Quitar ${p.name}"
+                  >−</button>
+                  <span id="qty-${p.id}" class="w-6 text-center text-sm font-bold text-slate-900">${qty}</span>
+                  <button
+                    onclick="updateQty('${p.id}', 1)"
+                    class="w-9 h-9 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-base flex items-center justify-center transition active:scale-95"
+                    aria-label="Agregar ${p.name}"
+                  >+</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Notas del pedido <span class="text-slate-400 font-normal">(opcional)</span></label>
+          <textarea
+            rows="2"
+            oninput="state.orderNotes = this.value"
+            placeholder="Indicaciones adicionales..."
+            class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 resize-none"
+          >${state.orderNotes}</textarea>
+        </div>
+      `;
+    }
+
+    function updateQty(productId, delta) {
+      const next = Math.max(0, (state.cart[productId] || 0) + delta);
+      state.cart[productId] = next;
+      const qtyEl = document.getElementById(`qty-${productId}`);
+      if (qtyEl) qtyEl.textContent = next;
+      updateP3Footer();
+    }
+
+    function updateP3Footer() {
+      const count = getCartCount();
+      const subtotal = getCartSubtotal();
+      const countEl = document.getElementById('p3-item-count');
+      const subEl = document.getElementById('p3-subtotal');
+      const btn = document.getElementById('p3-continue-btn');
+      if (countEl) countEl.textContent = count;
+      if (subEl) subEl.textContent = formatMoney(subtotal);
+      if (btn) btn.disabled = count === 0;
+    }
+
+    // =========================================================================
+    // PANTALLA P4: MODALIDAD DE ENTREGA Y RESUMEN
+    // =========================================================================
+    function renderP4() {
+      const subtotal = getCartSubtotal();
+      const isDelivery = state.deliveryMode === 'delivery';
+      const itemsHtml = PRODUCTS.filter(p => state.cart[p.id] > 0).map(p => `
+        <div class="flex justify-between text-xs py-1">
+          <span class="text-slate-700 font-medium">${p.name} <span class="text-slate-400">x${state.cart[p.id]}</span></span>
+          <span class="text-slate-900 font-semibold">${formatMoney(p.price * state.cart[p.id])}</span>
+        </div>
+      `).join('');
+
+      return `
+        <!-- Resumen de ítems -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-bold text-slate-900">Resumen del pedido · ${state.selectedMenu}</h3>
+            <button onclick="goToScreen('P3')" class="text-xs font-semibold text-blue-700 hover:underline">Editar</button>
+          </div>
+          <div class="divide-y divide-slate-100">${itemsHtml}</div>
+          ${state.orderNotes.trim() ? `<p class="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-100"><strong>Notas:</strong> ${state.orderNotes}</p>` : ''}
+        </div>
+
+        <!-- Modalidad de entrega -->
+        <div class="mb-4">
+          <h3 class="text-sm font-bold text-slate-900 mb-2">Modalidad de entrega</h3>
+          <div class="space-y-2.5">
+            <!-- Opción Retiro -->
+            <button
+              onclick="setDeliveryMode('retiro')"
+              class="w-full text-left p-3.5 rounded-2xl border-2 transition ${!isDelivery ? 'border-blue-700 bg-blue-50/50' : 'border-slate-200 bg-white hover:border-slate-300'}"
+            >
+              <div class="flex items-start gap-3">
+                <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center mt-0.5 shrink-0 ${!isDelivery ? 'border-blue-700' : 'border-slate-300'}">
+                  ${!isDelivery ? '<div class="w-2.5 h-2.5 rounded-full bg-blue-700"></div>' : ''}
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-slate-900">Retiro en el local</p>
+                  <p class="text-xs text-slate-500 mt-0.5">Se retira con código</p>
+                </div>
+              </div>
+            </button>
+
+            <!-- Opción Delivery -->
+            <button
+              onclick="setDeliveryMode('delivery')"
+              class="w-full text-left p-3.5 rounded-2xl border-2 transition ${isDelivery ? 'border-blue-700 bg-blue-50/50' : 'border-slate-200 bg-white hover:border-slate-300'}"
+            >
+              <div class="flex items-start gap-3">
+                <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center mt-0.5 shrink-0 ${isDelivery ? 'border-blue-700' : 'border-slate-300'}">
+                  ${isDelivery ? '<div class="w-2.5 h-2.5 rounded-full bg-blue-700"></div>' : ''}
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-slate-900">Delivery interno</p>
+                  <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">Repartidor estudiantil (en el caso de que estés en una clase, el repartidor entregará tu pedido al finalizarla)</p>
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Campos condicionales de Delivery -->
+        ${isDelivery ? `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4 space-y-3 screen-enter">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Punto de entrega</label>
+              <input
+                type="text"
+                value="${state.deliveryPoint}"
+                oninput="state.deliveryPoint = this.value"
+                placeholder="Ej.: Entrada del edificio / área común"
+                class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Hora de salida de clase</label>
+              <input
+                type="text"
+                value="${state.classEndTime}"
+                oninput="state.classEndTime = this.value"
+                placeholder="Ej.: 1:00 p. m."
+                class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Desglose de costos -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-5 space-y-2">
+          <div class="flex justify-between text-xs text-slate-600">
+            <span>Subtotal</span>
+            <span class="font-semibold text-slate-900">${formatMoney(subtotal)}</span>
+          </div>
+          <div class="flex justify-between text-xs text-slate-600">
+            <span>Comisión de delivery</span>
+            <span class="font-semibold ${isDelivery ? 'text-amber-700' : 'text-emerald-600'}">
+              ${isDelivery ? 'Por definir en piloto' : 'Sin costo'}
+            </span>
+          </div>
+          <div class="pt-2 border-t border-slate-100 flex justify-between items-baseline gap-2">
+            <span class="text-sm font-bold text-slate-900">Total</span>
+            <span class="text-sm font-extrabold text-blue-700 text-right">
+              ${formatMoney(subtotal)}${isDelivery ? ' <span class="text-[11px] font-semibold text-amber-700 block">+ comisión por definir en piloto</span>' : ''}
+            </span>
+          </div>
+        </div>
+
+        <button
+          onclick="confirmOrder()"
+          class="w-full py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm shadow-sm transition active:scale-[0.98]"
+        >
+          Confirmar pedido
+        </button>
+      `;
+    }
+
+    function setDeliveryMode(mode) {
+      state.deliveryMode = mode;
+      render();
+    }
+
+    function confirmOrder() {
+      goToScreen('P5');
+    }
+
+    // =========================================================================
+    // PANTALLA P5: PAGO MANUAL Y REPORTE DE COMPROBANTE
+    // =========================================================================
+    function renderP5() {
+      const subtotal = getCartSubtotal();
+      return `
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-slate-900">Orden ${state.orderCode}</h2>
+          <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full">
+            Pendiente de pago
+          </span>
+        </div>
+
+        <!-- Datos de pago ficticios -->
+        <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 mb-4">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold text-blue-900 uppercase tracking-wider">Datos de pago (ficticios)</h3>
+            <button
+              onclick="copyPaymentData()"
+              class="text-xs font-semibold text-blue-700 bg-white border border-blue-200 hover:bg-blue-100 px-2.5 py-1 rounded-lg transition active:scale-95"
+            >
+              Copiar datos
+            </button>
+          </div>
+          <div class="text-xs text-slate-700 space-y-1">
+            <p><strong>Banco:</strong> Banco Demo</p>
+            <p><strong>Teléfono:</strong> 0412-0000000</p>
+            <p><strong>C.I.:</strong> V-00.000.000</p>
+            <p><strong>Monto (subtotal):</strong> <span class="font-bold text-blue-800">${formatMoney(subtotal)}</span></p>
+          </div>
+        </div>
+
+        <!-- Formulario de reporte -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3 mb-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Número de referencia</label>
+            <input
+              type="text"
+              value="${state.refNumber}"
+              oninput="state.refNumber = this.value"
+              placeholder="Ej.: 123456"
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Banco emisor <span class="text-slate-400 font-normal">(opcional)</span></label>
+            <select
+              onchange="state.bankIssuer = this.value"
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              <option value="">Selecciona un banco...</option>
+              <option value="Banco Demo 1" ${state.bankIssuer === 'Banco Demo 1' ? 'selected' : ''}>Banco Demo 1</option>
+              <option value="Banco Demo 2" ${state.bankIssuer === 'Banco Demo 2' ? 'selected' : ''}>Banco Demo 2</option>
+              <option value="Otro" ${state.bankIssuer === 'Otro' ? 'selected' : ''}>Otro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Comprobante</label>
+            <button
+              onclick="attachSimulatedReceipt()"
+              class="w-full py-2.5 px-3 rounded-xl border-2 border-dashed text-xs font-semibold transition flex items-center justify-center gap-2 ${state.receiptAttached ? 'border-emerald-400 bg-emerald-50 text-emerald-700' : 'border-slate-300 bg-slate-50 text-slate-600 hover:border-blue-400'}"
+            >
+              ${state.receiptAttached
+                ? `<span>✓ captura_pago.jpg adjuntada</span>`
+                : `<span>Adjuntar captura del comprobante (simulado)</span>`
+              }
+            </button>
+          </div>
+        </div>
+
+        <!-- Nota informativa obligatoria -->
+        <div class="bg-slate-100 rounded-xl p-3 mb-4 border border-slate-200">
+          <p class="text-[11px] text-slate-600 leading-relaxed">
+            Sin pasarela bancaria automática: la verificación del pago y cualquier reembolso o cambio por falta de stock se gestionan manualmente con el local.
+          </p>
+        </div>
+
+        <button
+          onclick="reportPayment()"
+          class="w-full py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm shadow-sm transition active:scale-[0.98]"
+        >
+          Reportar pago
+        </button>
+      `;
+    }
+
+    function copyPaymentData() {
+      const text = `Banco Demo | Tel: 0412-0000000 | C.I.: V-00.000.000 | Monto: ${formatMoney(getCartSubtotal())}`;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch (e) {}
+      document.body.removeChild(ta);
+      showToast('Copiado');
+    }
+
+    function attachSimulatedReceipt() {
+      state.receiptAttached = true;
+      render();
+    }
+
+    function reportPayment() {
+      const overlay = document.getElementById('verifying-overlay');
+      overlay.classList.remove('hidden');
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+        if (state.deliveryMode === 'delivery') {
+          goToScreen('P6');
+        } else {
+          goToScreen('P7');
+        }
+      }, 1200);
+    }
+
+    // =========================================================================
+    // PANTALLA P6: SEGUIMIENTO DE DELIVERY (SIN CHAT PRIVADO)
+    // =========================================================================
+    function renderP6() {
+      const point = state.deliveryPoint.trim() || 'Punto acordado en el campus';
+      const time = state.classEndTime.trim() || 'Al finalizar el bloque de clase';
+
+      return `
+        <!-- Barra de progreso 4 pasos -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
+          <div class="flex items-center justify-between text-[10px] font-bold text-slate-500">
+            <div class="flex flex-col items-center gap-1 flex-1">
+              <div class="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center">✓</div>
+              <span class="text-emerald-700">Pago</span>
+            </div>
+            <div class="h-0.5 flex-1 bg-emerald-500 -mt-4"></div>
+            <div class="flex flex-col items-center gap-1 flex-1">
+              <div class="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center">✓</div>
+              <span class="text-emerald-700">Prep</span>
+            </div>
+            <div class="h-0.5 flex-1 bg-blue-600 -mt-4"></div>
+            <div class="flex flex-col items-center gap-1 flex-1">
+              <div class="w-6 h-6 rounded-full bg-blue-700 text-white flex items-center justify-center">3</div>
+              <span class="text-blue-700">Repartidor</span>
+            </div>
+            <div class="h-0.5 flex-1 bg-slate-200 -mt-4"></div>
+            <div class="flex flex-col items-center gap-1 flex-1">
+              <div class="w-6 h-6 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center">4</div>
+              <span>Listo</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-xl px-3.5 py-2.5 mb-4 text-center">
+          Buscando repartidor estudiantil por comisión disponible...
+        </p>
+
+        <!-- Tarjeta del repartidor asignado -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
+          <div class="flex items-center gap-3 mb-3">
+            <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-extrabold text-sm shrink-0">
+              R1
+            </div>
+            <div class="flex-1">
+              <h3 class="text-sm font-bold text-slate-900">Repartidor 1</h3>
+              <p class="text-xs text-slate-500">Repartidor estudiantil por comisión</p>
+            </div>
+            <div class="flex items-center gap-1 bg-amber-50 border border-amber-200 px-2 py-1 rounded-lg">
+              <span class="text-amber-500 text-xs">★</span>
+              <span class="text-xs font-bold text-slate-800">4.8/5</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            <span class="text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">Activo</span>
+            <span class="text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-full">En hora libre</span>
+            <span class="text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-full">Periodo de prueba aprobado</span>
+          </div>
+        </div>
+
+        <!-- Datos de entrega (solo lectura, SIN chat privado) -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-5 space-y-2">
+          <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Datos de entrega</h4>
+          <p class="text-xs text-slate-800"><strong>Punto de entrega:</strong> ${point}</p>
+          <p class="text-xs text-slate-800"><strong>Hora de salida:</strong> ${time}</p>
+        </div>
+
+        <div class="space-y-2.5">
+          <button
+            onclick="goToScreen('P7')"
+            class="w-full py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm shadow-sm transition active:scale-[0.98]"
+          >
+            Continuar a pedido listo
+          </button>
+          <button
+            onclick="switchToPickup()"
+            class="w-full py-3 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-xs transition active:scale-[0.98]"
+          >
+            ¿Sin repartidores disponibles? Cambiar a retiro en barra sin costo
+          </button>
+        </div>
+      `;
+    }
+
+    function switchToPickup() {
+      state.deliveryMode = 'retiro';
+      showToast('Modalidad cambiada a retiro rápido en barra');
+      goToScreen('P7');
+    }
+
+    // =========================================================================
+    // PANTALLA P7: PEDIDO LISTO, CÓDIGO Y RESEÑA
+    // =========================================================================
+    function renderP7() {
+      const isDelivery = state.deliveryMode === 'delivery';
+      return `
+        <div class="text-center pt-4 pb-2">
+          <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3 shadow-sm">
+            <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <h2 class="text-2xl font-extrabold text-slate-900">¡Pedido listo!</h2>
+          <p class="text-xs text-slate-500 mt-1">${state.selectedMenu} · ${isDelivery ? 'Delivery interno' : 'Retiro rápido en barra'}</p>
+        </div>
+
+        <!-- Recuadro grande con código -->
+        <div class="bg-white border-2 border-blue-200 rounded-2xl p-6 my-5 text-center shadow-sm">
+          <p class="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1">Código de orden</p>
+          <p class="text-4xl font-extrabold text-blue-700 tracking-tight">${state.orderCode}</p>
+        </div>
+
+        <div class="bg-slate-100 border border-slate-200 rounded-xl p-4 mb-6 text-center">
+          <p class="text-xs text-slate-700 font-medium leading-relaxed">
+            ${isDelivery
+              ? 'Tu repartidor entregará la orden al finalizar tu bloque de clase en el punto indicado.'
+              : 'Presenta este código en barra para retirar tu orden.'
+            }
+          </p>
+        </div>
+
+        <button
+          onclick="openReviewModal()"
+          class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition active:scale-[0.98]"
+        >
+          Confirmar entrega / retiro
+        </button>
+      `;
+    }
+
+    function openReviewModal() {
+      const modal = document.getElementById('review-modal');
+      const deliveryBlock = document.getElementById('review-delivery-block');
+      if (state.deliveryMode === 'delivery') {
+        deliveryBlock.classList.remove('hidden');
+      } else {
+        deliveryBlock.classList.add('hidden');
+      }
+      renderStars('stars-local', state.ratingLocal, 'setLocalRating');
+      renderStars('stars-courier', state.ratingCourier, 'setCourierRating');
+      modal.classList.remove('hidden');
+    }
+
+    function renderStars(containerId, current, fnName) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.innerHTML = [1, 2, 3, 4, 5].map(n => `
+        <button
+          type="button"
+          onclick="${fnName}(${n})"
+          class="text-3xl transition active:scale-90 ${n <= current ? 'text-amber-400' : 'text-slate-200'}"
+          aria-label="${n} estrellas"
+        >★</button>
+      `).join('');
+    }
+
+    function setLocalRating(n) {
+      state.ratingLocal = n;
+      renderStars('stars-local', n, 'setLocalRating');
+    }
+
+    function setCourierRating(n) {
+      state.ratingCourier = n;
+      renderStars('stars-courier', n, 'setCourierRating');
+    }
+
+    function submitReview() {
+      document.getElementById('review-modal').classList.add('hidden');
+      // Reiniciar carrito y volver a P2
+      state.cart = { comida1: 0, comida2: 0, comida3: 0, bebida1: 0 };
+      state.orderNotes = '';
+      state.receiptAttached = false;
+      state.history = ['P1'];
+      showToast('Reseña enviada. ¡Gracias!');
+      goToScreen('P2', false);
+    }
+
+    // =========================================================================
+    // PANTALLA R1: PANEL Y SOLICITUDES DISPONIBLES (REPARTIDOR)
+    // =========================================================================
+    function renderR1() {
+      const name = state.userName.trim() || '(Insertar Nombre)';
+      const point = state.deliveryPoint.trim() || 'Campus UCAB';
+      const time = state.classEndTime.trim() || 'Al salir de clase';
+
+      return `
+        <!-- Encabezado repartidor -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Repartidor: ${name}</h2>
+              <p class="text-[11px] text-slate-500">Repartidor estudiantil por comisión</p>
+            </div>
+            <div class="flex items-center gap-1 bg-amber-50 border border-amber-200 px-2 py-1 rounded-lg">
+              <span class="text-amber-500 text-xs">★</span>
+              <span class="text-xs font-bold text-slate-800">4.8/5</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 mb-4">
+            <span class="text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full">Activo</span>
+            <span class="text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-full">Periodo de prueba aprobado</span>
+          </div>
+
+          <!-- Toggle Disponible en hora libre -->
+          <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+            <span class="text-xs font-bold text-slate-800">Disponible en hora libre</span>
+            <button
+              onclick="toggleCourierAvailable()"
+              class="w-12 h-7 rounded-full p-1 transition ${state.courierAvailable ? 'bg-emerald-500' : 'bg-slate-300'}"
+              aria-label="Cambiar disponibilidad"
+            >
+              <div class="w-5 h-5 bg-white rounded-full shadow-sm transition transform ${state.courierAvailable ? 'translate-x-5' : 'translate-x-0'}"></div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Solicitudes -->
+        ${!state.courierAvailable ? `
+          <div class="bg-slate-100 border border-slate-200 rounded-2xl p-6 text-center">
+            <p class="text-xs font-semibold text-slate-600">No recibirás solicitudes mientras no estés en hora libre</p>
+          </div>
+        ` : state.requestRejected ? `
+          <div class="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm">
+            <p class="text-xs font-medium text-slate-500 mb-3">No hay solicitudes pendientes en este momento.</p>
+            <button
+              onclick="restoreCourierRequest()"
+              class="text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3.5 py-2 rounded-xl transition"
+            >
+              Restaurar solicitud de demo
+            </button>
+          </div>
+        ` : `
+          <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">Solicitudes disponibles</h3>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-extrabold text-blue-700">${state.orderCode}</span>
+              <span class="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">${state.selectedMenu}</span>
+            </div>
+            <div class="text-xs text-slate-600 space-y-1">
+              <p><strong>Punto:</strong> ${point}</p>
+              <p><strong>Hora:</strong> ${time}</p>
+              <p class="text-amber-700 font-semibold pt-1">Comisión: Por definir en piloto</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
+              <button
+                onclick="rejectOrder()"
+                class="py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold transition active:scale-95"
+              >
+                Rechazar
+              </button>
+              <button
+                onclick="acceptOrder()"
+                class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition active:scale-95"
+              >
+                Aceptar encargo
+              </button>
+            </div>
+          </div>
+        `}
+      `;
+    }
+
+    function toggleCourierAvailable() {
+      state.courierAvailable = !state.courierAvailable;
+      render();
+    }
+
+    function rejectOrder() {
+      state.requestRejected = true;
+      showToast('Solicitud rechazada');
+      render();
+    }
+
+    function restoreCourierRequest() {
+      state.requestRejected = false;
+      render();
+    }
+
+    function acceptOrder() {
+      state.courierOrderReady = false;
+      goToScreen('R2');
+    }
+
+    // =========================================================================
+    // PANTALLA R2: ENTREGA EN CURSO
+    // =========================================================================
+    function renderR2() {
+      const point = state.deliveryPoint.trim() || 'Campus UCAB';
+      const time = state.classEndTime.trim() || 'Al salir de clase';
+      const itemsText = getCartCount() > 0 ? getCartSummaryText() : 'Comida 1 x1, Bebida 1 x1';
+
+      return `
+        <!-- Barra de progreso -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4">
+          <div class="flex items-center justify-between text-[10px] font-bold text-slate-500">
+            <div class="flex flex-col items-center gap-1 flex-1">
+              <div class="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center">✓</div>
+              <span class="text-emerald-700">Asignado</span>
+            </div>
+            <div class="h-0.5 flex-1 bg-emerald-500 -mt-4"></div>
+            <div class="flex flex-col items-center gap-1 flex-1">
+              <div class="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center">✓</div>
+              <span class="text-emerald-700">Prep</span>
+            </div>
+            <div class="h-0.5 flex-1 ${state.courierOrderReady ? 'bg-emerald-500' : 'bg-slate-200'} -mt-4"></div>
+            <div class="flex flex-col items-center gap-1 flex-1">
+              <div class="w-6 h-6 rounded-full ${state.courierOrderReady ? 'bg-blue-700 text-white' : 'bg-slate-200 text-slate-500'} flex items-center justify-center">${state.courierOrderReady ? '3' : '3'}</div>
+              <span class="${state.courierOrderReady ? 'text-blue-700' : ''}">Listo</span>
+            </div>
+            <div class="h-0.5 flex-1 bg-slate-200 -mt-4"></div>
+            <div class="flex flex-col items-center gap-1 flex-1">
+              <div class="w-6 h-6 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center">4</div>
+              <span>Entregado</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resumen de la orden -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-4 space-y-2">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <span class="text-sm font-extrabold text-blue-700">${state.orderCode}</span>
+            <span class="text-xs font-semibold text-slate-700">${state.selectedMenu}</span>
+          </div>
+          <p class="text-xs text-slate-700"><strong>Ítems:</strong> ${itemsText}</p>
+          <p class="text-xs text-slate-700"><strong>Punto de entrega:</strong> ${point}</p>
+          <p class="text-xs text-slate-700"><strong>Hora de salida:</strong> ${time}</p>
+        </div>
+
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 mb-5">
+          <p class="text-xs text-blue-900 leading-relaxed">
+            Retira la orden con <strong>${state.orderCode}</strong> cuando esté lista y entrégala al finalizar el bloque de clase.
+          </p>
+        </div>
+
+        <div class="space-y-2.5">
+          <button
+            onclick="simulateOrderReady()"
+            ${state.courierOrderReady ? 'disabled' : ''}
+            class="w-full py-3 rounded-xl font-semibold text-xs border transition active:scale-[0.98] ${state.courierOrderReady ? 'bg-emerald-50 border-emerald-200 text-emerald-700 cursor-default' : 'bg-white border-blue-300 text-blue-700 hover:bg-blue-50'}"
+          >
+            ${state.courierOrderReady ? '✓ Pedido listo para retirar' : 'Simular pedido listo para retirar'}
+          </button>
+
+          <button
+            onclick="goToScreen('R3')"
+            ${!state.courierOrderReady ? 'disabled' : ''}
+            class="w-full py-3.5 rounded-xl font-semibold text-sm text-white transition active:scale-[0.98] ${state.courierOrderReady ? 'bg-emerald-600 hover:bg-emerald-700 shadow-sm' : 'bg-slate-300 cursor-not-allowed'}"
+          >
+            Confirmar entrega realizada
+          </button>
+        </div>
+      `;
+    }
+
+    function simulateOrderReady() {
+      state.courierOrderReady = true;
+      showToast('Orden lista para retirar');
+      render();
+    }
+
+    // =========================================================================
+    // PANTALLA R3: CIERRE DE ENTREGA
+    // =========================================================================
+    function renderR3() {
+      return `
+        <div class="text-center pt-10 pb-6">
+          <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-4 shadow-sm">
+            <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <h2 class="text-2xl font-extrabold text-slate-900">¡Entrega completada!</h2>
+          <p class="text-sm font-bold text-blue-700 mt-2">Orden: ${state.orderCode}</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm text-center space-y-2 mb-6">
+          <p class="text-xs font-semibold text-amber-700">Comisión registrada: Por definir en piloto</p>
+          <p class="text-xs text-slate-500">Reseña habilitada para el comprador</p>
+        </div>
+
+        <button
+          onclick="returnToR1()"
+          class="w-full py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm shadow-sm transition active:scale-[0.98]"
+        >
+          Volver al panel (R1)
+        </button>
+      `;
+    }
+
+    function returnToR1() {
+      state.courierOrderReady = false;
+      state.requestRejected = false;
+      state.history = ['P1'];
+      goToScreen('R1', false);
+    }
+
+    // Arranque inicial
+    window.onload = function () {
+      render();
+    };
+  </script>
+</body>
+</html>
